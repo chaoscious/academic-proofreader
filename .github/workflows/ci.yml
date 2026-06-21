@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+
+jobs:
+  lint-and-syntax:
+    name: 语法检查 & 依赖安装
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 设置 Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: 安装 uv
+        run: pip install uv
+
+      - name: 安装项目依赖
+        run: uv sync
+
+      - name: Python 语法检查
+        run: |
+          uv run python -m py_compile app.py
+          uv run python -m py_compile src/proofreading_agent.py
+          uv run python -m py_compile src/report_generator.py
+          echo "✅ 所有文件语法检查通过"
+
+      - name: 导入检验（不需要 API Key）
+        run: |
+          uv run python -c "
+          import importlib.util, sys
+          # 仅检查可在无 API Key 环境下导入的模块
+          from src.report_generator import to_dataframe, to_excel_bytes, to_txt_report
+          import pandas as pd
+          print('✅ report_generator 导入成功')
+          # 测试空错误列表不崩溃
+          df = to_dataframe([])
+          txt = to_txt_report([], '测试文档')
+          print('✅ 空数据输出函数正常')
+          "
